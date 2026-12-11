@@ -1,0 +1,1827 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-950 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StrangerChat - Encrypted & Ephemeral P2P Chat</title>
+
+    <!-- SEO Meta Tags -->
+    <meta name="description" content="StrangerChat is a secure, end-to-end encrypted (E2EE) peer-to-peer Snapchat clone. Experience private 1-on-1 text, image sharing, audio calls, and video calls with self-destructing messages.">
+    <meta name="keywords" content="StrangerChat, WebRTC chat, E2EE chat, encrypted chat, self destructing messages, private peer-to-peer chat, audio call, video call, ephemeral messaging">
+    <meta name="robots" content="index, follow">
+    <meta name="author" content="StrangerChat">
+    <link rel="canonical" href="https://strangerchat.app/">
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://strangerchat.app/">
+    <meta property="og:title" content="StrangerChat - Encrypted & Ephemeral P2P Chat">
+    <meta property="og:description" content="Private, 1-on-1 end-to-end encrypted chat with self-destructing text, photo snaps, and P2P audio/video calls. No servers, zero data retained.">
+    <meta property="og:image" content="https://placehold.co/1200x630/0f172a/fffc00?text=StrangerChat+E2EE">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:url" content="https://strangerchat.app/">
+    <meta name="twitter:title" content="StrangerChat - Encrypted & Ephemeral P2P Chat">
+    <meta name="twitter:description" content="Private, 1-on-1 end-to-end encrypted chat with self-destructing text, photo snaps, and P2P audio/video calls. No servers, zero data retained.">
+    <meta name="twitter:image" content="https://placehold.co/1200x630/0f172a/fffc00?text=StrangerChat+E2EE">
+
+    <!-- JSON-LD Structured Data for Search Engines -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "StrangerChat",
+      "url": "https://strangerchat.app/",
+      "description": "Secure, private, end-to-end encrypted WebRTC peer-to-peer messaging, audio calling, and video calling application with self-destructing snaps.",
+      "applicationCategory": "CommunicationApplication",
+      "operatingSystem": "All",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      }
+    }
+    </script>
+
+    <!-- Google AdSense -->
+    <meta name="google-adsense-account" content="ca-pub-7963880628277539">
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7963880628277539" crossorigin="anonymous"></script>
+
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-PGR4Y0TVNP"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+
+      gtag('config', 'G-PGR4Y0TVNP');
+    </script>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <!-- PeerJS for P2P WebRTC -->
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+    <!-- Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .snap-gradient { background: linear-gradient(135deg, #FFFC00 0%, #FF8800 100%); }
+        .glass-panel { background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .custom-scrollbar::-webkit-scrollbar { width: 5px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.4); }
+
+        @keyframes audioPulse {
+            0%, 100% { transform: scaleY(0.4); opacity: 0.6; }
+            50% { transform: scaleY(1); opacity: 1; }
+        }
+        .audio-bar {
+            animation: audioPulse 1.1s ease-in-out infinite;
+        }
+        .audio-bar:nth-child(2) { animation-delay: 0.15s; }
+        .audio-bar:nth-child(3) { animation-delay: 0.3s; }
+        .audio-bar:nth-child(4) { animation-delay: 0.45s; }
+        .mirror-video { transform: scaleX(-1); }
+    </style>
+</head>
+<body class="h-full min-h-[100dvh] flex flex-col justify-between overflow-hidden bg-slate-950 select-none">
+
+    <!-- Header -->
+    <header class="w-full glass-panel z-20 px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between border-b border-slate-800 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl snap-gradient flex items-center justify-center text-slate-950 font-bold shadow-lg shadow-yellow-500/20 shrink-0">
+                <i data-lucide="ghost" class="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.5]"></i>
+            </div>
+            <div class="min-w-0">
+                <h1 class="font-bold text-base sm:text-lg tracking-tight text-white flex items-center gap-1.5 truncate">
+                    StrangerChat
+                    <span class="text-[9px] sm:text-[10px] px-1.5 sm:px-2 py-0.5 rounded-full bg-yellow-500/10 text-yellow-400 font-medium border border-yellow-500/20 shrink-0">E2EE Snap</span>
+                </h1>
+                <p class="text-[10px] sm:text-xs text-slate-400 truncate">Max 2 peers • Chat, Audio &amp; Video</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <!-- Connection Status -->
+            <div id="network-status" class="flex items-center gap-1.5 text-[10px] sm:text-xs px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full bg-yellow-500/10 text-yellow-400 border border-yellow-500/20 max-w-[140px] sm:max-w-none truncate">
+                <span class="w-2 h-2 rounded-full bg-yellow-400 animate-pulse shrink-0"></span>
+                <span id="network-status-text" class="truncate">Initializing...</span>
+            </div>
+            <!-- Security Badge -->
+            <div class="flex items-center gap-1 text-[10px] sm:text-xs px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" title="End-to-End Encrypted via ECDH + AES-256-GCM & DTLS-SRTP">
+                <i data-lucide="shield-check" class="w-3.5 h-3.5 shrink-0"></i>
+                <span class="hidden md:inline font-medium">Encrypted</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 relative flex flex-col max-w-4xl w-full mx-auto p-2 sm:p-4 overflow-hidden">
+
+        <!-- Welcome / Room Setup Screen (Shown before connecting to peer) -->
+        <div id="setup-screen" class="flex-1 flex flex-col items-center justify-center p-2 sm:p-4 text-center z-10 my-auto overflow-y-auto">
+            <div class="max-w-md w-full glass-panel p-5 sm:p-8 rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-800 space-y-4 sm:space-y-6 my-auto">
+                <div class="w-12 h-12 sm:w-16 sm:h-16 snap-gradient rounded-xl sm:rounded-2xl flex items-center justify-center mx-auto shadow-xl shadow-yellow-500/20">
+                    <i data-lucide="shield-check" class="w-6 h-6 sm:w-8 sm:h-8 text-slate-950"></i>
+                </div>
+
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-bold text-white">Private Ephemeral Room</h2>
+                    <p class="text-[11px] sm:text-xs text-slate-400 mt-1">Direct Peer-to-Peer • Text, Photos, Audio &amp; Video Calls</p>
+                </div>
+
+                <!-- User Room ID Box -->
+                <div class="p-3.5 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-900/80 border border-slate-800 text-left space-y-1.5 sm:space-y-2">
+                    <span class="text-[11px] sm:text-xs text-slate-400 font-medium">Your Room ID:</span>
+                    <div class="flex items-center justify-between gap-2">
+                        <code id="my-peer-id-display" class="font-mono text-sm sm:text-base font-bold text-yellow-400 truncate">Generating...</code>
+                        <button type="button" onclick="copyMyId()" class="px-3 py-1.5 rounded-lg sm:rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xs font-semibold text-slate-200 transition flex items-center gap-1 shrink-0">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy
+                        </button>
+                    </div>
+                </div>
+
+                <div class="relative flex items-center py-0.5">
+                    <div class="flex-grow border-t border-slate-800"></div>
+                    <span class="flex-shrink mx-3 text-[10px] sm:text-xs text-slate-500 uppercase tracking-wider font-semibold">Join a Room</span>
+                    <div class="flex-grow border-t border-slate-800"></div>
+                </div>
+
+                <!-- Connect Input Form -->
+                <div class="space-y-2.5 sm:space-y-3">
+                    <input type="text" id="target-peer-id" inputmode="numeric" pattern="[0-9]*" maxlength="6"
+                        oninput="this.value = this.value.replace(/[^0-9]/g, '')"
+                        onkeydown="if(event.key==='Enter') connectToPeer()"
+                        placeholder="Enter 6-digit Room ID"
+                        aria-label="Target 6-digit Room ID"
+                        class="w-full px-3.5 sm:px-4 py-3 rounded-xl sm:rounded-2xl bg-slate-900 border border-slate-800 text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-yellow-500/50 transition text-center sm:text-left">
+
+                    <button type="button" onclick="connectToPeer()" id="connect-btn" aria-label="Start Encrypted Chat Session" class="w-full py-3.5 rounded-xl sm:rounded-2xl snap-gradient font-bold text-slate-950 text-sm shadow-lg shadow-yellow-500/10 hover:opacity-95 active:scale-[0.99] transition flex items-center justify-center gap-2">
+                        <i data-lucide="zap" class="w-4 h-4 fill-slate-950"></i> Start Encrypted Chat
+                    </button>
+                </div>
+
+                <p class="text-[10px] sm:text-[11px] text-slate-500 leading-relaxed">
+                    Max 2 participants per room. Messages, pictures, and P2P audio/video calls are encrypted directly between browsers.
+                </p>
+            </div>
+        </div>
+
+        <!-- Chat Area (Hidden until connected) -->
+        <div id="chat-screen" class="hidden flex-1 flex flex-col h-full overflow-hidden glass-panel rounded-2xl sm:rounded-3xl border border-slate-800 shadow-2xl relative">
+
+            <!-- Room Status Bar -->
+            <div class="px-3 sm:px-4 py-2.5 sm:py-3 bg-slate-900/80 border-b border-slate-800/80 flex items-center justify-between gap-2 shrink-0">
+                <div class="flex items-center gap-2 min-w-0">
+                    <div class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></div>
+                    <div class="min-w-0">
+                        <span class="text-xs font-semibold text-slate-200 block truncate">Connected with Stranger</span>
+                        <p id="chat-peer-id" class="text-[9px] sm:text-[10px] font-mono text-slate-400 truncate"></p>
+                    </div>
+                </div>
+
+                <!-- Call & Leave Controls -->
+                <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                    <button type="button" id="btn-audio-call" onclick="startCall('audio')" title="Start Audio Call" aria-label="Start Audio Call"
+                        class="px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 active:scale-95 text-emerald-400 text-xs font-semibold border border-emerald-500/20 transition flex items-center gap-1.5 shrink-0">
+                        <i data-lucide="phone" class="w-3.5 h-3.5"></i>
+                        <span class="hidden md:inline">Audio</span>
+                    </button>
+
+                    <button type="button" id="btn-video-call" onclick="startCall('video')" title="Start Video Call" aria-label="Start Video Call"
+                        class="px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl bg-sky-500/10 hover:bg-sky-500/20 active:scale-95 text-sky-400 text-xs font-semibold border border-sky-500/20 transition flex items-center gap-1.5 shrink-0">
+                        <i data-lucide="video" class="w-3.5 h-3.5"></i>
+                        <span class="hidden md:inline">Video</span>
+                    </button>
+
+                    <button type="button" onclick="leaveRoom()" title="Leave Room" aria-label="Leave Room"
+                        class="px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl bg-red-500/10 hover:bg-red-500/20 active:scale-95 text-red-400 text-xs font-semibold border border-red-500/20 transition flex items-center gap-1 shrink-0">
+                        <i data-lucide="phone-off" class="w-3.5 h-3.5"></i>
+                        <span class="hidden sm:inline">Leave Room</span><span class="sm:hidden">Leave</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Incoming Call Banner (Floating inside chat so user sees it immediately) -->
+            <div id="incoming-call-banner" class="hidden px-3 sm:px-4 py-3 bg-slate-900/95 border-b border-yellow-500/30 flex items-center justify-between gap-3 shrink-0 shadow-lg">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div id="incoming-call-icon-wrap" class="w-9 h-9 rounded-full snap-gradient flex items-center justify-center text-slate-950 shrink-0 animate-pulse">
+                        <i data-lucide="phone-incoming" class="w-4 h-4"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <p id="incoming-call-title" class="text-xs sm:text-sm font-bold text-white truncate">Incoming Audio Call</p>
+                        <p class="text-[10px] sm:text-xs text-slate-400 truncate">Stranger is calling you • E2EE WebRTC</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" onclick="declineIncomingCall()" class="px-3 py-1.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 active:scale-95 text-red-400 border border-red-500/30 text-xs font-semibold transition flex items-center gap-1">
+                        <i data-lucide="phone-off" class="w-3.5 h-3.5"></i> Decline
+                    </button>
+                    <button type="button" onclick="acceptIncomingCall()" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 text-xs font-bold transition flex items-center gap-1 shadow-md shadow-emerald-500/20">
+                        <i data-lucide="phone-call" class="w-3.5 h-3.5"></i> Accept
+                    </button>
+                </div>
+            </div>
+
+            <!-- Active Call Panel (Docked above chat messages so you can chat while on a call!) -->
+            <div id="active-call-panel" class="hidden bg-slate-950/90 border-b border-slate-800 shrink-0 transition-all duration-300">
+
+                <!-- Video Stage (Shown during Video Calls when not minimized) -->
+                <div id="video-stage" class="hidden relative w-full bg-slate-900 overflow-hidden transition-all duration-300 h-48 sm:h-64">
+                    <!-- Remote Video -->
+                    <video id="remote-video" autoplay playsinline class="w-full h-full object-cover"></video>
+
+                    <!-- Remote Waiting / Camera Off Placeholder -->
+                    <div id="remote-video-placeholder" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-900/95 text-slate-300 gap-2">
+                        <div class="w-14 h-14 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center">
+                            <i data-lucide="user" class="w-7 h-7 text-yellow-400"></i>
+                        </div>
+                        <p id="remote-video-status-text" class="text-xs font-medium text-slate-400">Connecting video...</p>
+                    </div>
+
+                    <!-- Top-Left Call Info Pill -->
+                    <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-950/75 backdrop-blur-md border border-white/10 text-[10px] sm:text-xs font-medium text-slate-200">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span id="video-call-timer" class="font-mono">00:00</span>
+                        <span id="remote-mute-indicator" class="hidden text-red-400 flex items-center gap-0.5 ml-1">
+                            <i data-lucide="mic-off" class="w-3 h-3"></i>
+                        </span>
+                    </div>
+
+                    <!-- Local PiP Video -->
+                    <div id="local-video-wrap" class="absolute bottom-2.5 right-2.5 w-24 sm:w-32 aspect-video rounded-xl overflow-hidden border-2 border-slate-700/80 bg-slate-950 shadow-xl">
+                        <video id="local-video" autoplay playsinline muted class="w-full h-full object-cover mirror-video"></video>
+                        <div id="local-cam-off-badge" class="hidden absolute inset-0 bg-slate-900 flex items-center justify-center text-slate-400">
+                            <i data-lucide="video-off" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Compact Call Control Bar (Always visible during Audio or Video call) -->
+                <div class="px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-slate-900/90">
+                    <!-- Left: Call Type & Timer -->
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div id="call-mode-badge" class="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                            <i data-lucide="phone-call" class="w-4 h-4"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2">
+                                <span id="call-status-label" class="text-xs font-bold text-white truncate">Calling Stranger...</span>
+                                <!-- Animated Audio Visualizer Bars -->
+                                <div id="audio-wave" class="hidden flex items-end gap-0.5 h-3">
+                                    <span class="audio-bar w-0.5 h-full bg-emerald-400 rounded-full"></span>
+                                    <span class="audio-bar w-0.5 h-full bg-emerald-400 rounded-full"></span>
+                                    <span class="audio-bar w-0.5 h-full bg-emerald-400 rounded-full"></span>
+                                    <span class="audio-bar w-0.5 h-full bg-emerald-400 rounded-full"></span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-1.5 text-[10px] text-slate-400">
+                                <span id="call-duration-text" class="font-mono text-yellow-400">00:00</span>
+                                <span>•</span>
+                                <span id="call-remote-status" class="truncate">DTLS-SRTP Encrypted</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: In-Call Action Buttons -->
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <!-- Mute Mic -->
+                        <button type="button" id="btn-toggle-mic" onclick="toggleMic()" title="Mute / Unmute Microphone" aria-label="Toggle Microphone"
+                            class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 transition flex items-center justify-center">
+                            <i data-lucide="mic" class="w-4 h-4"></i>
+                        </button>
+
+                        <!-- Toggle Camera (or Upgrade Audio Call to Video) -->
+                        <button type="button" id="btn-toggle-cam" onclick="toggleCamera()" title="Toggle Camera" aria-label="Toggle Camera"
+                            class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 transition flex items-center justify-center">
+                            <i data-lucide="video" class="w-4 h-4"></i>
+                        </button>
+
+                        <!-- Flip Camera (Visible in Video Call) -->
+                        <button type="button" id="btn-switch-cam" onclick="switchCamera()" title="Switch Camera" aria-label="Switch Camera"
+                            class="hidden p-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 transition flex items-center justify-center">
+                            <i data-lucide="switch-camera" class="w-4 h-4"></i>
+                        </button>
+
+                        <!-- Expand / Minimize Video Stage (Visible in Video Call) -->
+                        <button type="button" id="btn-toggle-video-size" onclick="cycleVideoSize()" title="Resize Video View" aria-label="Resize Video View"
+                            class="hidden p-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 transition flex items-center justify-center">
+                            <i data-lucide="maximize-2" class="w-4 h-4"></i>
+                        </button>
+
+                        <!-- End Call -->
+                        <button type="button" id="btn-end-call" onclick="endCall(true)" title="End Call" aria-label="End Call"
+                            class="px-3 py-2 rounded-xl bg-red-500 hover:bg-red-600 active:scale-95 text-white text-xs font-bold transition flex items-center gap-1 shadow-md shadow-red-500/20">
+                            <i data-lucide="phone-off" class="w-4 h-4"></i>
+                            <span class="hidden sm:inline">End</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Hidden Remote Audio Element (ensures audio plays even if video stage is collapsed) -->
+            <audio id="remote-audio" autoplay playsinline class="hidden"></audio>
+
+            <!-- Messages List -->
+            <div id="messages-container" class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 sm:space-y-4 custom-scrollbar">
+                <!-- Messages dynamically inserted here -->
+            </div>
+
+            <!-- Input Bar -->
+            <div class="p-2.5 sm:p-4 bg-slate-900/90 border-t border-slate-800/80 shrink-0">
+                <form id="chat-form" onsubmit="handleSendMessage(event)" class="flex items-center gap-1.5 sm:gap-2">
+
+                    <!-- File Upload Button -->
+                    <label class="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 transition cursor-pointer flex items-center justify-center shrink-0" title="Attach Image Snap">
+                        <i data-lucide="image" class="w-4 h-4 sm:w-5 sm:h-5 text-slate-300"></i>
+                        <input type="file" id="image-input" accept="image/*" class="hidden" onchange="sendImageSnap(event)">
+                    </label>
+
+                    <!-- Self-Destruct Timer Select Dropdown -->
+                    <div class="relative shrink-0">
+                        <select id="timer-select" aria-label="Self Destruct Duration" class="appearance-none bg-slate-800 hover:bg-slate-700 text-yellow-400 font-semibold text-xs py-3 sm:py-3.5 pl-2.5 pr-6 sm:pr-7 rounded-xl sm:rounded-2xl border border-slate-700 focus:outline-none focus:border-yellow-500/50 transition cursor-pointer">
+                            <option value="60">60s</option>
+                            <option value="3600">1h</option>
+                            <option value="0">Never</option>
+                        </select>
+                        <i data-lucide="clock" class="w-3 h-3 sm:w-3.5 sm:h-3.5 text-yellow-400 absolute right-1.5 sm:right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    </div>
+
+                    <!-- Text Input -->
+                    <input type="text" id="message-input" placeholder="Type a snap..." aria-label="Type your encrypted message"
+                           class="flex-1 min-w-0 px-3 sm:px-4 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl bg-slate-950 border border-slate-800 text-slate-100 placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-yellow-500/50 transition" autocomplete="off">
+
+                    <!-- Send Button -->
+                    <button type="submit" aria-label="Send Snap" class="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl snap-gradient text-slate-950 font-bold hover:opacity-90 active:scale-95 transition shrink-0">
+                        <i data-lucide="send" class="w-4 h-4 sm:w-5 sm:h-5 fill-slate-950"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-[calc(100vw-24px)]"></div>
+
+    <!-- Application Script -->
+    <script>
+        // Global App State
+        const state = {
+            peer: null,
+            conn: null,
+            myId: generateSimpleId(),
+            peerId: null,
+            isHost: false,
+            keyPair: null,
+            sharedSecret: null,
+            peerPublicKey: null,
+            connected: false,
+            peerConnected: false,
+
+            // Call State
+            activeCall: null,
+            incomingCall: null,
+            incomingCallType: null,
+            callType: null, // 'audio' | 'video'
+            callStatus: 'idle', // 'idle' | 'calling' | 'ringing' | 'connected'
+            localStream: null,
+            remoteStream: null,
+            micMuted: false,
+            camOff: false,
+            facingMode: 'user',
+            videoSizeMode: 'normal', // 'normal' | 'expanded' | 'minimized'
+            callTimerInterval: null,
+            callSeconds: 0,
+            ringtoneInterval: null,
+            audioCtx: null
+        };
+
+        // Initialize App
+        window.onload = async () => {
+            if (window.lucide) lucide.createIcons();
+            document.getElementById('my-peer-id-display').innerText = state.myId;
+
+            // Generate ECDH Keypair for E2EE
+            await initCryptography();
+
+            // Initialize PeerJS with quick connection fallback handling
+            initPeerJS();
+        };
+
+        function generateSimpleId() {
+            return Math.floor(100000 + Math.random() * 900000).toString();
+        }
+
+        function setNetworkStatus(text, ready = false) {
+            const statusEl = document.getElementById('network-status');
+            const textEl = document.getElementById('network-status-text');
+            if (!statusEl || !textEl) return;
+            textEl.innerText = text;
+            const dot = statusEl.querySelector('span');
+            if (ready) {
+                statusEl.classList.remove('bg-yellow-500/10', 'text-yellow-400', 'border-yellow-500/20');
+                statusEl.classList.add('bg-emerald-500/10', 'text-emerald-400', 'border-emerald-500/20');
+                if (dot) {
+                    dot.classList.remove('bg-yellow-400');
+                    dot.classList.add('bg-emerald-400');
+                }
+            } else {
+                statusEl.classList.remove('bg-emerald-500/10', 'text-emerald-400', 'border-emerald-500/20');
+                statusEl.classList.add('bg-yellow-500/10', 'text-yellow-400', 'border-yellow-500/20');
+                if (dot) {
+                    dot.classList.remove('bg-emerald-400');
+                    dot.classList.add('bg-yellow-400');
+                }
+            }
+        }
+
+        function registerPeerListeners(peerInstance, connectionTimeout) {
+            peerInstance.on('open', (id) => {
+                if (connectionTimeout) clearTimeout(connectionTimeout);
+                state.myId = id;
+                document.getElementById('my-peer-id-display').innerText = id;
+                setNetworkStatus('Peer Network Ready', true);
+                showToast('Network connected!', 'info');
+            });
+
+            peerInstance.on('connection', (connection) => {
+                if (state.conn && state.conn.open) {
+                    connection.on('open', () => {
+                        connection.send({ type: 'ROOM_FULL', payload: 'This room already has 2 participants.' });
+                        setTimeout(() => connection.close(), 500);
+                    });
+                    return;
+                }
+                handleIncomingConnection(connection);
+            });
+
+            // Incoming WebRTC Audio/Video Call
+            peerInstance.on('call', (incomingCall) => {
+                handleIncomingMediaCall(incomingCall);
+            });
+
+            peerInstance.on('error', (err) => {
+                if (connectionTimeout) clearTimeout(connectionTimeout);
+                console.warn('PeerJS Connection Warning:', err);
+
+                if (err.type === 'unavailable-id') {
+                    state.myId = generateSimpleId();
+                    document.getElementById('my-peer-id-display').innerText = state.myId;
+                    setTimeout(initPeerJS, 500);
+                } else if (err.type === 'peer-unavailable') {
+                    showToast('Room ID not found or peer is offline', 'error');
+                } else if (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error') {
+                    setNetworkStatus('Network error. Retrying...', false);
+                    setTimeout(reconnectWithFallbackPeer, 2000);
+                }
+            });
+
+            peerInstance.on('disconnected', () => {
+                setNetworkStatus('Reconnecting network...', false);
+                if (state.peer && !state.peer.destroyed) {
+                    state.peer.reconnect();
+                }
+            });
+        }
+
+        function initPeerJS() {
+            setNetworkStatus('Initializing PeerJS...', false);
+
+            let connectionTimeout = setTimeout(() => {
+                if (!state.peer || !state.peer.open) {
+                    setNetworkStatus('Backup network...', false);
+                    reconnectWithFallbackPeer();
+                }
+            }, 4000);
+
+            try {
+                state.peer = new Peer(state.myId, {
+                    host: '0.peerjs.com',
+                    port: 443,
+                    path: '/',
+                    secure: true,
+                    debug: 1,
+                    config: {
+                        iceServers: [
+                            { urls: 'stun:stun.l.google.com:19302' },
+                            { urls: 'stun:stun1.l.google.com:19302' },
+                            { urls: 'stun:stun2.l.google.com:19302' }
+                        ]
+                    }
+                });
+
+                registerPeerListeners(state.peer, connectionTimeout);
+            } catch (err) {
+                clearTimeout(connectionTimeout);
+                console.warn('WebSocket Sandbox Security Warning:', err);
+                setNetworkStatus('Sandbox Mode (Local)', false);
+                showToast('WebSocket restricted in preview environment', 'error');
+            }
+        }
+
+        window.addEventListener('unhandledrejection', (event) => {
+            if (event.reason && (event.reason.name === 'SecurityError' || String(event.reason).includes('WebSocket'))) {
+                event.preventDefault();
+                console.warn('Caught WebSocket security restriction:', event.reason);
+                setNetworkStatus('Preview Restricted', false);
+            }
+        });
+
+        function reconnectWithFallbackPeer() {
+            if (state.peer) {
+                try { state.peer.destroy(); } catch (e) {}
+            }
+            state.myId = generateSimpleId();
+            document.getElementById('my-peer-id-display').innerText = state.myId;
+
+            try {
+                state.peer = new Peer(state.myId, {
+                    debug: 1,
+                    config: {
+                        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+                    }
+                });
+                registerPeerListeners(state.peer, null);
+            } catch (err) {
+                console.warn('Fallback connection error:', err);
+            }
+        }
+
+        // --- Cryptography (ECDH + AES-256-GCM) ---
+
+        async function initCryptography() {
+            try {
+                state.keyPair = await window.crypto.subtle.generateKey(
+                    { name: 'ECDH', namedCurve: 'P-256' },
+                    true,
+                    ['deriveKey', 'deriveBits']
+                );
+            } catch (err) {
+                console.error('Crypto KeyGen Error:', err);
+                showToast('Cryptography initialization failed', 'error');
+            }
+        }
+
+        async function getExportedPublicKey() {
+            const exported = await window.crypto.subtle.exportKey('spki', state.keyPair.publicKey);
+            return window.btoa(String.fromCharCode(...new Uint8Array(exported)));
+        }
+
+        async function deriveSharedSecret(peerPublicKeyBase64) {
+            const binaryDer = window.atob(peerPublicKeyBase64);
+            const binaryArr = new Uint8Array(binaryDer.length);
+            for (let i = 0; i < binaryDer.length; i++) {
+                binaryArr[i] = binaryDer.charCodeAt(i);
+            }
+
+            const importedPeerKey = await window.crypto.subtle.importKey(
+                'spki',
+                binaryArr.buffer,
+                { name: 'ECDH', namedCurve: 'P-256' },
+                true,
+                []
+            );
+
+            state.sharedSecret = await window.crypto.subtle.deriveKey(
+                { name: 'ECDH', public: importedPeerKey },
+                state.keyPair.privateKey,
+                { name: 'AES-GCM', length: 256 },
+                false,
+                ['encrypt', 'decrypt']
+            );
+        }
+
+        async function encryptPayload(plainText) {
+            if (!state.sharedSecret) throw new Error('No encryption key established');
+
+            const encoder = new TextEncoder();
+            const data = encoder.encode(plainText);
+            const iv = window.crypto.getRandomValues(new Uint8Array(12));
+
+            const encryptedBuffer = await window.crypto.subtle.encrypt(
+                { name: 'AES-GCM', iv: iv },
+                state.sharedSecret,
+                data
+            );
+
+            const cipherArray = new Uint8Array(encryptedBuffer);
+            let cipherString = '';
+            for (let i = 0; i < cipherArray.length; i++) {
+                cipherString += String.fromCharCode(cipherArray[i]);
+            }
+
+            let ivString = '';
+            for (let i = 0; i < iv.length; i++) {
+                ivString += String.fromCharCode(iv[i]);
+            }
+
+            return {
+                ciphertext: window.btoa(cipherString),
+                iv: window.btoa(ivString)
+            };
+        }
+
+        async function decryptPayload(encryptedObj) {
+            if (!state.sharedSecret) throw new Error('No encryption key derived');
+
+            const ivStr = window.atob(encryptedObj.iv);
+            const iv = new Uint8Array(ivStr.length);
+            for (let i = 0; i < ivStr.length; i++) {
+                iv[i] = ivStr.charCodeAt(i);
+            }
+
+            const cipherStr = window.atob(encryptedObj.ciphertext);
+            const cipherBytes = new Uint8Array(cipherStr.length);
+            for (let i = 0; i < cipherStr.length; i++) {
+                cipherBytes[i] = cipherStr.charCodeAt(i);
+            }
+
+            const decryptedBuffer = await window.crypto.subtle.decrypt(
+                { name: 'AES-GCM', iv: iv },
+                state.sharedSecret,
+                cipherBytes.buffer
+            );
+
+            const decoder = new TextDecoder();
+            return decoder.decode(decryptedBuffer);
+        }
+
+        // --- Connection Logic ---
+
+        function connectToPeer() {
+            const targetId = document.getElementById('target-peer-id').value.trim();
+            if (!targetId) {
+                showToast('Please enter a Room ID', 'error');
+                return;
+            }
+            if (targetId === state.myId) {
+                showToast('You cannot connect to your own Room ID!', 'error');
+                return;
+            }
+            if (!state.peer || !state.peer.open) {
+                showToast('Peer network is not ready yet. Please wait.', 'error');
+                return;
+            }
+
+            showToast('Connecting to Room ' + targetId + '...', 'info');
+            const connection = state.peer.connect(targetId, { reliable: true });
+            state.isHost = true;
+            setupConnectionHandlers(connection);
+        }
+
+        function handleIncomingConnection(connection) {
+            state.isHost = false;
+            setupConnectionHandlers(connection);
+        }
+
+        function setupConnectionHandlers(connection) {
+            state.conn = connection;
+            state.peerId = connection.peer;
+
+            connection.on('open', async () => {
+                state.peerConnected = true;
+
+                const exportedPublicKey = await getExportedPublicKey();
+                connection.send({ type: 'KEY_EXCHANGE', key: exportedPublicKey });
+
+                document.getElementById('setup-screen').classList.add('hidden');
+                document.getElementById('chat-screen').classList.remove('hidden');
+                document.getElementById('chat-peer-id').innerText = state.peerId;
+                showToast('Peer connected! Performing Key Exchange...', 'info');
+            });
+
+            connection.on('close', () => {
+                showToast('Peer left the room. Returning to Home...', 'error');
+                leaveRoom(false);
+            });
+
+            connection.on('error', (err) => {
+                console.warn('Connection error:', err);
+                showToast('Peer connection lost. Returning to Home...', 'error');
+                leaveRoom(false);
+            });
+
+            connection.on('data', async (data) => {
+                if (data.type === 'ROOM_FULL') {
+                    showToast(data.payload, 'error');
+                    leaveRoom(false);
+                    return;
+                }
+
+                if (data.type === 'LEAVE_ROOM') {
+                    showToast('Peer disconnected. Returning to Home...', 'info');
+                    leaveRoom(false);
+                    return;
+                }
+
+                if (data.type === 'KEY_EXCHANGE') {
+                    await deriveSharedSecret(data.key);
+                    showToast('Secured E2EE Session Established!', 'info');
+                    return;
+                }
+
+                if (data.type === 'ENCRYPTED_SNAP') {
+                    try {
+                        const decryptedStr = await decryptPayload(data.payload);
+                        const snap = JSON.parse(decryptedStr);
+
+                        state.conn.send({ type: 'STATUS_UPDATE', snapId: snap.id, status: 'delivered' });
+                        renderIncomingSnap(snap);
+                    } catch (err) {
+                        console.error('Decryption Error:', err);
+                        showToast('Failed to decrypt incoming message', 'error');
+                    }
+                    return;
+                }
+
+                if (data.type === 'STATUS_UPDATE') {
+                    updateSnapStatusUI(data.snapId, data.status);
+                    return;
+                }
+
+                if (data.type === 'CALL_SIGNAL') {
+                    handleCallSignal(data);
+                }
+            });
+        }
+
+        function updateSnapStatusUI(snapId, status) {
+            const statusEl = document.getElementById(`status-${snapId}`);
+            if (!statusEl) return;
+
+            if (status === 'delivered') {
+                statusEl.className = 'flex items-center gap-0.5 text-slate-400 font-medium';
+                statusEl.innerHTML = `<i data-lucide="check-check" class="w-3.5 h-3.5 text-slate-400"></i> Delivered`;
+            } else if (status === 'read') {
+                statusEl.className = 'flex items-center gap-0.5 text-sky-400 font-medium';
+                statusEl.innerHTML = `<i data-lucide="check-check" class="w-3.5 h-3.5 text-sky-400"></i> Read`;
+            }
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function leaveRoom(notifyPeer = true) {
+            // Cleanly end any active or incoming call first so mic/cam are released
+            if (state.activeCall || state.incomingCall || state.localStream) {
+                endCall(notifyPeer, true);
+            }
+
+            if (state.conn) {
+                if (notifyPeer && state.conn.open) {
+                    try {
+                        state.conn.send({ type: 'LEAVE_ROOM' });
+                    } catch (e) {}
+                }
+                try { state.conn.close(); } catch (e) {}
+                state.conn = null;
+            }
+            state.sharedSecret = null;
+            state.peerConnected = false;
+            state.peerId = null;
+
+            document.getElementById('chat-screen').classList.add('hidden');
+            document.getElementById('setup-screen').classList.remove('hidden');
+            document.getElementById('messages-container').innerHTML = '';
+        }
+
+        window.addEventListener('beforeunload', () => {
+            stopLocalMedia();
+            if (state.conn && state.conn.open) {
+                try {
+                    if (state.activeCall) {
+                        state.conn.send({ type: 'CALL_SIGNAL', action: 'ended' });
+                    }
+                    state.conn.send({ type: 'LEAVE_ROOM' });
+                    state.conn.close();
+                } catch (e) {}
+            }
+        });
+
+        // --- Audio & Video Calling (WebRTC PeerJS MediaConnection) ---
+
+        function playRingtonePulse() {
+            try {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContextClass) return;
+                if (!state.audioCtx) state.audioCtx = new AudioContextClass();
+                if (state.audioCtx.state === 'suspended') state.audioCtx.resume();
+
+                const now = state.audioCtx.currentTime;
+                const osc = state.audioCtx.createOscillator();
+                const gain = state.audioCtx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(523.25, now); // C5
+                osc.frequency.setValueAtTime(659.25, now + 0.14); // E5
+
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.exponentialRampToValueAtTime(0.08, now + 0.04);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+                osc.connect(gain);
+                gain.connect(state.audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.36);
+            } catch (e) {
+                // Autoplay policy may block sound before user gesture; fail silently
+            }
+        }
+
+        function startRingtone() {
+            stopRingtone();
+            playRingtonePulse();
+            state.ringtoneInterval = setInterval(playRingtonePulse, 2000);
+        }
+
+        function stopRingtone() {
+            if (state.ringtoneInterval) {
+                clearInterval(state.ringtoneInterval);
+                state.ringtoneInterval = null;
+            }
+        }
+
+        async function acquireMediaStream(callType, facingMode = 'user') {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                throw new Error('Camera/Microphone access requires HTTPS or a supported browser.');
+            }
+
+            const constraints = callType === 'video'
+                ? {
+                    audio: { echoCancellation: true, noiseSuppression: true },
+                    video: { facingMode: facingMode, width: { ideal: 1280 }, height: { ideal: 720 } }
+                }
+                : {
+                    audio: { echoCancellation: true, noiseSuppression: true },
+                    video: false
+                };
+
+            try {
+                return await navigator.mediaDevices.getUserMedia(constraints);
+            } catch (err) {
+                // If video failed (e.g. no webcam), fall back gracefully to audio-only when requested
+                if (callType === 'video' && (err.name === 'NotFoundError' || err.name === 'OverconstrainedError')) {
+                    showToast('Camera unavailable — falling back to Audio Call', 'info');
+                    return await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                }
+                throw err;
+            }
+        }
+
+        async function startCall(type, isUpgrade = false) {
+            if (!state.peerConnected || !state.peerId || !state.conn || !state.conn.open) {
+                showToast('Connect with a peer before calling', 'error');
+                return;
+            }
+
+            if (state.activeCall && !isUpgrade) {
+                if (state.callType === 'audio' && type === 'video') {
+                    upgradeAudioToVideo();
+                } else {
+                    showToast('A call is already in progress', 'info');
+                }
+                return;
+            }
+
+            if (state.incomingCall && !isUpgrade) {
+                showToast('You have an incoming call — accept or decline it first', 'info');
+                return;
+            }
+
+            try {
+                const stream = await acquireMediaStream(type, state.facingMode);
+                const hasVideo = stream.getVideoTracks().length > 0;
+                const effectiveType = hasVideo ? 'video' : 'audio';
+
+                // Clean up previous call if upgrading
+                if (isUpgrade && state.activeCall) {
+                    const prevCall = state.activeCall;
+                    state.activeCall = null;
+                    try { prevCall.close(); } catch (e) {}
+                    stopLocalMedia();
+                }
+
+                state.localStream = stream;
+                state.callType = effectiveType;
+                state.callStatus = isUpgrade ? 'connected' : 'calling';
+                state.micMuted = false;
+                state.camOff = !hasVideo;
+                state.videoSizeMode = 'normal';
+
+                const localVideoEl = document.getElementById('local-video');
+                if (localVideoEl) localVideoEl.srcObject = hasVideo ? stream : null;
+
+                const mediaCall = state.peer.call(state.peerId, stream, {
+                    metadata: { callType: effectiveType, isUpgrade: isUpgrade }
+                });
+
+                if (!mediaCall) {
+                    stopLocalMedia();
+                    showToast('Could not initiate call', 'error');
+                    return;
+                }
+
+                state.activeCall = mediaCall;
+                bindMediaCallEvents(mediaCall);
+
+                if (!isUpgrade) {
+                    sendCallSignal({ action: 'ringing', callType: effectiveType });
+                    renderCallSystemMessage(
+                        effectiveType === 'video' ? 'Starting video call...' : 'Starting audio call...',
+                        effectiveType
+                    );
+                } else {
+                    sendCallSignal({ action: 'media_state', micMuted: false, camOff: false });
+                }
+
+                updateCallUI();
+            } catch (err) {
+                console.error('Media access error:', err);
+                const msg = err.name === 'NotAllowedError'
+                    ? 'Microphone/Camera permission was denied'
+                    : (err.message || 'Could not access microphone or camera');
+                showToast(msg, 'error');
+            }
+        }
+
+        function handleIncomingMediaCall(incomingCall) {
+            // Ignore calls from unknown peers not in this room
+            if (!state.peerConnected || incomingCall.peer !== state.peerId) {
+                try { incomingCall.close(); } catch (e) {}
+                return;
+            }
+
+            const callType = (incomingCall.metadata && incomingCall.metadata.callType) || 'audio';
+            const isUpgrade = Boolean(incomingCall.metadata && incomingCall.metadata.isUpgrade);
+
+            // Seamless auto-accept when upgrading an already-connected audio call to video
+            if (isUpgrade && state.activeCall) {
+                autoAcceptVideoUpgrade(incomingCall);
+                return;
+            }
+
+            // Busy if already on another call
+            if (state.activeCall || state.incomingCall) {
+                sendCallSignal({ action: 'busy' });
+                try { incomingCall.close(); } catch (e) {}
+                return;
+            }
+
+            state.incomingCall = incomingCall;
+            state.incomingCallType = callType;
+            state.callStatus = 'ringing';
+
+            // Show incoming call banner inside chat
+            const banner = document.getElementById('incoming-call-banner');
+            const title = document.getElementById('incoming-call-title');
+            const iconWrap = document.getElementById('incoming-call-icon-wrap');
+
+            title.innerText = callType === 'video' ? 'Incoming Video Call' : 'Incoming Audio Call';
+            iconWrap.innerHTML = callType === 'video'
+                ? '<i data-lucide="video" class="w-4 h-4"></i>'
+                : '<i data-lucide="phone-incoming" class="w-4 h-4"></i>';
+
+            banner.classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+            startRingtone();
+
+            incomingCall.on('close', () => {
+                if (state.incomingCall === incomingCall) {
+                    hideIncomingCallBanner();
+                    state.incomingCall = null;
+                    state.incomingCallType = null;
+                    if (!state.activeCall) state.callStatus = 'idle';
+                }
+            });
+        }
+
+        async function autoAcceptVideoUpgrade(incomingCall) {
+            try {
+                const prevCall = state.activeCall;
+                state.activeCall = null;
+                if (prevCall) {
+                    try { prevCall.close(); } catch (e) {}
+                }
+                stopLocalMedia();
+
+                const stream = await acquireMediaStream('video', state.facingMode);
+                const hasVideo = stream.getVideoTracks().length > 0;
+                state.localStream = stream;
+                state.callType = 'video';
+                state.camOff = !hasVideo;
+                state.videoSizeMode = 'normal';
+
+                const localVideoEl = document.getElementById('local-video');
+                if (localVideoEl) localVideoEl.srcObject = hasVideo ? stream : null;
+
+                state.activeCall = incomingCall;
+                bindMediaCallEvents(incomingCall);
+                incomingCall.answer(stream);
+                updateCallUI();
+                showToast('Switched to Video Call', 'info');
+            } catch (err) {
+                console.error('Upgrade accept failed:', err);
+                showToast('Could not enable camera for video upgrade', 'error');
+            }
+        }
+
+        async function acceptIncomingCall() {
+            if (!state.incomingCall) return;
+
+            const call = state.incomingCall;
+            const callType = state.incomingCallType || 'audio';
+
+            stopRingtone();
+            hideIncomingCallBanner();
+
+            try {
+                const stream = await acquireMediaStream(callType, state.facingMode);
+                const hasVideo = stream.getVideoTracks().length > 0;
+
+                state.localStream = stream;
+                state.activeCall = call;
+                state.incomingCall = null;
+                state.incomingCallType = null;
+                state.callType = callType;
+                state.callStatus = 'connected';
+                state.micMuted = false;
+                state.camOff = !hasVideo;
+                state.videoSizeMode = 'normal';
+
+                const localVideoEl = document.getElementById('local-video');
+                if (localVideoEl) localVideoEl.srcObject = hasVideo ? stream : null;
+
+                bindMediaCallEvents(call);
+                call.answer(stream);
+
+                sendCallSignal({ action: 'accepted', callType: callType });
+                renderCallSystemMessage(
+                    callType === 'video' ? 'Video call connected' : 'Audio call connected',
+                    callType
+                );
+                startCallTimer();
+                updateCallUI();
+            } catch (err) {
+                console.error('Error accepting call:', err);
+                const msg = err.name === 'NotAllowedError'
+                    ? 'Permission denied — call declined'
+                    : (err.message || 'Could not access microphone/camera');
+                showToast(msg, 'error');
+                declineIncomingCall();
+            }
+        }
+
+        function declineIncomingCall() {
+            stopRingtone();
+            hideIncomingCallBanner();
+            if (state.incomingCall) {
+                try { state.incomingCall.close(); } catch (e) {}
+                state.incomingCall = null;
+                state.incomingCallType = null;
+            }
+            state.callStatus = 'idle';
+            sendCallSignal({ action: 'declined' });
+            renderCallSystemMessage('Declined incoming call', 'audio');
+            updateCallUI();
+        }
+
+        function bindMediaCallEvents(mediaCall) {
+            mediaCall.on('stream', (remoteStream) => {
+                if (state.activeCall !== mediaCall) return;
+
+                state.remoteStream = remoteStream;
+                state.callStatus = 'connected';
+
+                const remoteAudioEl = document.getElementById('remote-audio');
+                const remoteVideoEl = document.getElementById('remote-video');
+
+                if (remoteAudioEl) {
+                    remoteAudioEl.srcObject = remoteStream;
+                    remoteAudioEl.play().catch(() => {});
+                }
+
+                const hasRemoteVideo = remoteStream.getVideoTracks().length > 0;
+                if (hasRemoteVideo) {
+                    state.callType = 'video';
+                }
+
+                if (remoteVideoEl) {
+                    remoteVideoEl.srcObject = hasRemoteVideo ? remoteStream : null;
+                    if (hasRemoteVideo) {
+                        remoteVideoEl.play().catch(() => {});
+                    }
+                }
+
+                const placeholder = document.getElementById('remote-video-placeholder');
+                if (placeholder) {
+                    placeholder.classList.toggle('hidden', hasRemoteVideo);
+                }
+
+                if (!state.callTimerInterval) {
+                    startCallTimer();
+                }
+                updateCallUI();
+            });
+
+            mediaCall.on('close', () => {
+                if (state.activeCall === mediaCall) {
+                    endCall(false);
+                }
+            });
+
+            mediaCall.on('error', (err) => {
+                console.warn('MediaCall error:', err);
+                if (state.activeCall === mediaCall) {
+                    showToast('Call connection error', 'error');
+                    endCall(false);
+                }
+            });
+        }
+
+        function sendCallSignal(payload) {
+            if (state.conn && state.conn.open) {
+                try {
+                    state.conn.send({ type: 'CALL_SIGNAL', ...payload });
+                } catch (e) {}
+            }
+        }
+
+        function handleCallSignal(data) {
+            switch (data.action) {
+                case 'accepted':
+                    state.callStatus = 'connected';
+                    if (!state.callTimerInterval) startCallTimer();
+                    updateCallUI();
+                    break;
+
+                case 'declined':
+                    showToast('Stranger declined the call', 'info');
+                    renderCallSystemMessage('Call declined', state.callType || 'audio');
+                    cleanupCallState();
+                    break;
+
+                case 'busy':
+                    showToast('Stranger is currently busy', 'info');
+                    cleanupCallState();
+                    break;
+
+                case 'cancelled':
+                    stopRingtone();
+                    hideIncomingCallBanner();
+                    if (state.incomingCall) {
+                        try { state.incomingCall.close(); } catch (e) {}
+                        state.incomingCall = null;
+                        state.incomingCallType = null;
+                    }
+                    state.callStatus = 'idle';
+                    renderCallSystemMessage('Missed call', 'audio');
+                    updateCallUI();
+                    break;
+
+                case 'ended':
+                    if (state.activeCall || state.callStatus !== 'idle') {
+                        const dur = state.callSeconds > 0 ? ` • ${formatCallDuration(state.callSeconds)}` : '';
+                        renderCallSystemMessage(`Call ended${dur}`, state.callType || 'audio');
+                        showToast('Stranger ended the call', 'info');
+                        cleanupCallState();
+                    }
+                    break;
+
+                case 'media_state': {
+                    const remoteStatus = document.getElementById('call-remote-status');
+                    const muteInd = document.getElementById('remote-mute-indicator');
+                    const placeholder = document.getElementById('remote-video-placeholder');
+                    const placeholderText = document.getElementById('remote-video-status-text');
+
+                    if (muteInd) muteInd.classList.toggle('hidden', !data.micMuted);
+
+                    if (remoteStatus) {
+                        if (data.micMuted && data.camOff) {
+                            remoteStatus.innerText = 'Stranger muted • Cam off';
+                        } else if (data.micMuted) {
+                            remoteStatus.innerText = 'Stranger muted mic';
+                        } else if (data.camOff) {
+                            remoteStatus.innerText = 'Stranger turned camera off';
+                        } else {
+                            remoteStatus.innerText = 'DTLS-SRTP Encrypted';
+                        }
+                    }
+
+                    if (state.callType === 'video' && placeholder && placeholderText) {
+                        if (data.camOff) {
+                            placeholderText.innerText = 'Stranger turned off camera';
+                            placeholder.classList.remove('hidden');
+                        } else {
+                            placeholder.classList.add('hidden');
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+
+        function endCall(notifyPeer = true, silent = false) {
+            const wasCalling = state.callStatus === 'calling';
+            const hadActive = Boolean(state.activeCall || state.callStatus === 'calling' || state.callStatus === 'connected');
+            const prevType = state.callType || 'audio';
+            const durationStr = state.callSeconds > 0 ? ` • ${formatCallDuration(state.callSeconds)}` : '';
+
+            if (notifyPeer) {
+                if (wasCalling) {
+                    sendCallSignal({ action: 'cancelled' });
+                } else if (hadActive) {
+                    sendCallSignal({ action: 'ended' });
+                } else if (state.incomingCall) {
+                    sendCallSignal({ action: 'declined' });
+                }
+            }
+
+            cleanupCallState();
+
+            if (!silent && hadActive) {
+                renderCallSystemMessage(
+                    wasCalling ? 'Call cancelled' : `Call ended${durationStr}`,
+                    prevType
+                );
+            }
+        }
+
+        function cleanupCallState() {
+            stopRingtone();
+            stopCallTimer();
+            hideIncomingCallBanner();
+
+            if (state.activeCall) {
+                const callToClose = state.activeCall;
+                state.activeCall = null;
+                try { callToClose.close(); } catch (e) {}
+            }
+            if (state.incomingCall) {
+                const inc = state.incomingCall;
+                state.incomingCall = null;
+                try { inc.close(); } catch (e) {}
+            }
+
+            stopLocalMedia();
+            state.remoteStream = null;
+            state.callType = null;
+            state.incomingCallType = null;
+            state.callStatus = 'idle';
+            state.micMuted = false;
+            state.camOff = false;
+            state.videoSizeMode = 'normal';
+
+            const remoteAudioEl = document.getElementById('remote-audio');
+            const remoteVideoEl = document.getElementById('remote-video');
+            const localVideoEl = document.getElementById('local-video');
+            if (remoteAudioEl) remoteAudioEl.srcObject = null;
+            if (remoteVideoEl) remoteVideoEl.srcObject = null;
+            if (localVideoEl) localVideoEl.srcObject = null;
+
+            const remoteStatus = document.getElementById('call-remote-status');
+            if (remoteStatus) remoteStatus.innerText = 'DTLS-SRTP Encrypted';
+            const muteInd = document.getElementById('remote-mute-indicator');
+            if (muteInd) muteInd.classList.add('hidden');
+
+            updateCallUI();
+        }
+
+        function stopLocalMedia() {
+            if (state.localStream) {
+                state.localStream.getTracks().forEach((track) => {
+                    try { track.stop(); } catch (e) {}
+                });
+                state.localStream = null;
+            }
+        }
+
+        function hideIncomingCallBanner() {
+            const banner = document.getElementById('incoming-call-banner');
+            if (banner) banner.classList.add('hidden');
+        }
+
+        // --- In-Call Controls ---
+
+        function toggleMic() {
+            if (!state.localStream) return;
+            const audioTracks = state.localStream.getAudioTracks();
+            if (!audioTracks.length) return;
+
+            state.micMuted = !state.micMuted;
+            audioTracks.forEach((t) => { t.enabled = !state.micMuted; });
+
+            sendCallSignal({ action: 'media_state', micMuted: state.micMuted, camOff: state.camOff });
+            updateCallUI();
+        }
+
+        function toggleCamera() {
+            if (!state.localStream) return;
+            const videoTracks = state.localStream.getVideoTracks();
+
+            // If currently on an audio-only call, clicking Camera upgrades to a Video Call
+            if (!videoTracks.length) {
+                upgradeAudioToVideo();
+                return;
+            }
+
+            state.camOff = !state.camOff;
+            videoTracks.forEach((t) => { t.enabled = !state.camOff; });
+
+            const localBadge = document.getElementById('local-cam-off-badge');
+            if (localBadge) localBadge.classList.toggle('hidden', !state.camOff);
+
+            sendCallSignal({ action: 'media_state', micMuted: state.micMuted, camOff: state.camOff });
+            updateCallUI();
+        }
+
+        async function upgradeAudioToVideo() {
+            if (!state.activeCall || state.callType !== 'audio') return;
+            showToast('Switching to Video Call...', 'info');
+            await startCall('video', true);
+        }
+
+        async function switchCamera() {
+            if (!state.localStream || state.callType !== 'video') return;
+            const nextFacing = state.facingMode === 'user' ? 'environment' : 'user';
+
+            try {
+                const newStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: nextFacing },
+                    audio: false
+                });
+                const newVideoTrack = newStream.getVideoTracks()[0];
+                if (!newVideoTrack) return;
+
+                // Replace track on active RTCPeerConnection sender
+                if (state.activeCall && state.activeCall.peerConnection) {
+                    const sender = state.activeCall.peerConnection.getSenders()
+                        .find((s) => s.track && s.track.kind === 'video');
+                    if (sender) {
+                        await sender.replaceTrack(newVideoTrack);
+                    }
+                }
+
+                // Swap track in localStream
+                const oldTracks = state.localStream.getVideoTracks();
+                oldTracks.forEach((t) => {
+                    t.stop();
+                    state.localStream.removeTrack(t);
+                });
+                newVideoTrack.enabled = !state.camOff;
+                state.localStream.addTrack(newVideoTrack);
+                state.facingMode = nextFacing;
+
+                const localVideoEl = document.getElementById('local-video');
+                if (localVideoEl) {
+                    localVideoEl.srcObject = state.localStream;
+                    localVideoEl.classList.toggle('mirror-video', nextFacing === 'user');
+                }
+            } catch (err) {
+                console.warn('Switch camera failed:', err);
+                showToast('No secondary camera available', 'info');
+            }
+        }
+
+        function cycleVideoSize() {
+            if (state.callType !== 'video') return;
+            const modes = ['normal', 'expanded', 'minimized'];
+            const idx = modes.indexOf(state.videoSizeMode);
+            state.videoSizeMode = modes[(idx + 1) % modes.length];
+            updateCallUI();
+        }
+
+        function startCallTimer() {
+            stopCallTimer();
+            state.callSeconds = 0;
+            updateTimerDisplays();
+            state.callTimerInterval = setInterval(() => {
+                state.callSeconds++;
+                updateTimerDisplays();
+            }, 1000);
+        }
+
+        function stopCallTimer() {
+            if (state.callTimerInterval) {
+                clearInterval(state.callTimerInterval);
+                state.callTimerInterval = null;
+            }
+            state.callSeconds = 0;
+        }
+
+        function formatCallDuration(totalSeconds) {
+            const mins = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
+            const secs = (totalSeconds % 60).toString().padStart(2, '0');
+            return `${mins}:${secs}`;
+        }
+
+        function updateTimerDisplays() {
+            const formatted = formatCallDuration(state.callSeconds);
+            const durEl = document.getElementById('call-duration-text');
+            const vidTimerEl = document.getElementById('video-call-timer');
+            if (durEl) durEl.innerText = formatted;
+            if (vidTimerEl) vidTimerEl.innerText = formatted;
+        }
+
+        function updateCallUI() {
+            const panel = document.getElementById('active-call-panel');
+            const videoStage = document.getElementById('video-stage');
+            const statusLabel = document.getElementById('call-status-label');
+            const modeBadge = document.getElementById('call-mode-badge');
+            const audioWave = document.getElementById('audio-wave');
+            const btnAudio = document.getElementById('btn-audio-call');
+            const btnVideo = document.getElementById('btn-video-call');
+            const btnMic = document.getElementById('btn-toggle-mic');
+            const btnCam = document.getElementById('btn-toggle-cam');
+            const btnSwitchCam = document.getElementById('btn-switch-cam');
+            const btnSize = document.getElementById('btn-toggle-video-size');
+            const localBadge = document.getElementById('local-cam-off-badge');
+
+            const isActive = state.callStatus === 'calling' || state.callStatus === 'connected';
+            panel.classList.toggle('hidden', !isActive);
+
+            // Disable header call buttons while a call is active (except allow video upgrade from audio)
+            if (btnAudio) {
+                btnAudio.disabled = isActive;
+                btnAudio.classList.toggle('opacity-40', isActive);
+                btnAudio.classList.toggle('cursor-not-allowed', isActive);
+            }
+            if (btnVideo) {
+                const disableVideoBtn = isActive && state.callType === 'video';
+                btnVideo.disabled = disableVideoBtn;
+                btnVideo.classList.toggle('opacity-40', disableVideoBtn);
+                btnVideo.classList.toggle('cursor-not-allowed', disableVideoBtn);
+            }
+
+            if (!isActive) return;
+
+            const isVideo = state.callType === 'video';
+
+            // Video Stage Visibility & Size
+            if (isVideo && state.videoSizeMode !== 'minimized') {
+                videoStage.classList.remove('hidden', 'h-48', 'sm:h-64', 'h-72', 'sm:h-96');
+                if (state.videoSizeMode === 'expanded') {
+                    videoStage.classList.add('h-72', 'sm:h-96');
+                } else {
+                    videoStage.classList.add('h-48', 'sm:h-64');
+                }
+            } else {
+                videoStage.classList.add('hidden');
+            }
+
+            // Status Label & Mode Icon
+            if (state.callStatus === 'calling') {
+                statusLabel.innerText = isVideo ? 'Video Calling Stranger...' : 'Calling Stranger...';
+                audioWave.classList.add('hidden');
+            } else {
+                statusLabel.innerText = isVideo ? 'Video Call Active' : 'Audio Call Active';
+                audioWave.classList.toggle('hidden', isVideo && state.videoSizeMode !== 'minimized');
+            }
+
+            modeBadge.innerHTML = isVideo
+                ? '<i data-lucide="video" class="w-4 h-4"></i>'
+                : '<i data-lucide="phone-call" class="w-4 h-4"></i>';
+
+            // Mic Button Style
+            if (state.micMuted) {
+                btnMic.className = 'p-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 active:scale-95 text-red-400 border border-red-500/30 transition flex items-center justify-center';
+                btnMic.innerHTML = '<i data-lucide="mic-off" class="w-4 h-4"></i>';
+            } else {
+                btnMic.className = 'p-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 transition flex items-center justify-center';
+                btnMic.innerHTML = '<i data-lucide="mic" class="w-4 h-4"></i>';
+            }
+
+            // Camera Button Style
+            if (isVideo && !state.camOff) {
+                btnCam.className = 'p-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 active:scale-95 text-sky-400 border border-sky-500/30 transition flex items-center justify-center';
+                btnCam.innerHTML = '<i data-lucide="video" class="w-4 h-4"></i>';
+                btnCam.title = 'Turn Camera Off';
+            } else if (isVideo && state.camOff) {
+                btnCam.className = 'p-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 active:scale-95 text-red-400 border border-red-500/30 transition flex items-center justify-center';
+                btnCam.innerHTML = '<i data-lucide="video-off" class="w-4 h-4"></i>';
+                btnCam.title = 'Turn Camera On';
+            } else {
+                btnCam.className = 'p-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 transition flex items-center justify-center';
+                btnCam.innerHTML = '<i data-lucide="video" class="w-4 h-4"></i>';
+                btnCam.title = 'Switch to Video Call';
+            }
+
+            if (localBadge) localBadge.classList.toggle('hidden', !state.camOff);
+
+            // Switch Camera & Resize Buttons (Video Call only)
+            btnSwitchCam.classList.toggle('hidden', !isVideo);
+            btnSize.classList.toggle('hidden', !isVideo);
+            if (isVideo) {
+                if (state.videoSizeMode === 'expanded') {
+                    btnSize.innerHTML = '<i data-lucide="minimize-2" class="w-4 h-4"></i>';
+                    btnSize.title = 'Minimize Video to Chat';
+                } else if (state.videoSizeMode === 'minimized') {
+                    btnSize.innerHTML = '<i data-lucide="panel-top-open" class="w-4 h-4"></i>';
+                    btnSize.title = 'Show Video';
+                } else {
+                    btnSize.innerHTML = '<i data-lucide="maximize-2" class="w-4 h-4"></i>';
+                    btnSize.title = 'Expand Video';
+                }
+            }
+
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function renderCallSystemMessage(text, callType = 'audio') {
+            const container = document.getElementById('messages-container');
+            if (!container) return;
+
+            const pill = document.createElement('div');
+            pill.className = 'flex justify-center my-2';
+            const iconName = callType === 'video' ? 'video' : 'phone';
+            const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+            pill.innerHTML = `
+                <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800/80 border border-slate-700/70 text-[10px] sm:text-xs text-slate-300 font-medium">
+                    <i data-lucide="${iconName}" class="w-3 h-3 text-yellow-400"></i>
+                    <span>${escapeHtml(text)}</span>
+                    <span class="text-slate-500">• ${time}</span>
+                </div>
+            `;
+
+            container.appendChild(pill);
+            if (window.lucide) lucide.createIcons();
+            scrollToBottom();
+        }
+
+        // --- Message & Snap Handling ---
+
+        async function handleSendMessage(e) {
+            e.preventDefault();
+            const input = document.getElementById('message-input');
+            const timerSelect = document.getElementById('timer-select');
+            const duration = parseInt(timerSelect.value, 10);
+            const text = input.value.trim();
+            if (!text) return;
+
+            if (!state.conn || !state.sharedSecret) {
+                showToast('Encryption handshake incomplete!', 'error');
+                return;
+            }
+
+            const snap = {
+                id: 'snap-' + Date.now() + '-' + Math.random().toString(36).substr(2, 5),
+                type: 'text',
+                content: text,
+                ttl: duration,
+                timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            };
+
+            try {
+                const encrypted = await encryptPayload(JSON.stringify(snap));
+                state.conn.send({ type: 'ENCRYPTED_SNAP', payload: encrypted });
+                renderOutgoingSnap(snap);
+                input.value = '';
+            } catch (err) {
+                showToast('Encryption failed while sending', 'error');
+            }
+        }
+
+        async function sendImageSnap(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            if (file.size > 5 * 1024 * 1024) {
+                showToast('Image size must be less than 5MB', 'error');
+                return;
+            }
+
+            const timerSelect = document.getElementById('timer-select');
+            const duration = parseInt(timerSelect.value, 10);
+
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const base64Data = e.target.result;
+                const snap = {
+                    id: 'snap-' + Date.now() + '-' + Math.random().toString(36).substr(2, 5),
+                    type: 'image',
+                    content: base64Data,
+                    ttl: duration,
+                    timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                };
+
+                try {
+                    const encrypted = await encryptPayload(JSON.stringify(snap));
+                    state.conn.send({ type: 'ENCRYPTED_SNAP', payload: encrypted });
+                    renderOutgoingSnap(snap);
+                    event.target.value = '';
+                } catch (err) {
+                    showToast('Failed to encrypt image', 'error');
+                }
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // --- Snap UI Rendering & Self-Destruct Timers ---
+
+        function formatTTLDisplay(ttl) {
+            if (!ttl || ttl === 0) return 'Never';
+            if (ttl < 60) return `${ttl}s`;
+            if (ttl < 3600) return `${Math.floor(ttl / 60)}m`;
+            return `${Math.floor(ttl / 3600)}h`;
+        }
+
+        function renderOutgoingSnap(snap) {
+            const container = document.getElementById('messages-container');
+            const wrapper = document.createElement('div');
+            wrapper.className = 'flex flex-col items-end space-y-1 mb-3 sm:mb-4';
+            wrapper.id = snap.id;
+
+            const initialTimerText = formatTTLDisplay(snap.ttl);
+
+            let contentHtml = '';
+            if (snap.type === 'text') {
+                contentHtml = `
+                    <div class="max-w-[82%] sm:max-w-md p-3 sm:p-3.5 rounded-2xl rounded-tr-xs bg-yellow-500 text-slate-950 text-xs sm:text-sm font-medium shadow-md">
+                        <p class="break-words">${escapeHtml(snap.content)}</p>
+                    </div>
+                `;
+            } else {
+                contentHtml = `
+                    <div class="max-w-[82%] sm:max-w-sm rounded-2xl rounded-tr-xs overflow-hidden border border-yellow-500/30 bg-slate-900 shadow-md">
+                        <img src="${snap.content}" class="w-full h-auto object-cover max-h-52 sm:max-h-60" alt="Snap Image">
+                    </div>
+                `;
+            }
+
+            wrapper.innerHTML = `
+                ${contentHtml}
+                <div class="flex items-center gap-1.5 text-[10px] text-slate-400 px-1">
+                    <span id="status-${snap.id}" class="flex items-center gap-0.5 text-slate-400 font-medium">
+                        <i data-lucide="check" class="w-3 h-3 text-slate-400"></i> Sent
+                    </span> •
+                    <span id="timer-${snap.id}" class="text-yellow-400 font-mono">${initialTimerText}</span>
+                    <i data-lucide="clock" class="w-3 h-3 text-yellow-400"></i>
+                </div>
+            `;
+
+            container.appendChild(wrapper);
+            if (window.lucide) lucide.createIcons();
+            scrollToBottom();
+            startSelfDestructTimer(snap.id, snap.ttl);
+        }
+
+        function renderIncomingSnap(snap) {
+            const container = document.getElementById('messages-container');
+            const wrapper = document.createElement('div');
+            wrapper.className = 'flex flex-col items-start space-y-1 mb-3 sm:mb-4';
+            wrapper.id = snap.id;
+
+            const initialTimerText = formatTTLDisplay(snap.ttl);
+
+            let contentHtml = '';
+            if (snap.type === 'text') {
+                contentHtml = `
+                    <div class="max-w-[82%] sm:max-w-md p-3 sm:p-3.5 rounded-2xl rounded-tl-xs bg-slate-800 text-slate-100 text-xs sm:text-sm font-medium border border-slate-700/60 shadow-md">
+                        <p class="break-words">${escapeHtml(snap.content)}</p>
+                    </div>
+                `;
+                if (state.conn && state.conn.open) {
+                    state.conn.send({ type: 'STATUS_UPDATE', snapId: snap.id, status: 'read' });
+                }
+            } else {
+                contentHtml = `
+                    <div id="cover-${snap.id}" onclick="revealSnap('${snap.id}', ${snap.ttl || 60})" class="cursor-pointer max-w-[82%] sm:max-w-sm p-3.5 sm:p-4 rounded-2xl rounded-tl-xs snap-gradient text-slate-950 font-bold text-xs sm:text-sm shadow-md flex items-center gap-2.5 sm:gap-3 hover:opacity-95 active:scale-95 transition select-none">
+                        <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-slate-950/10 flex items-center justify-center shrink-0">
+                            <i data-lucide="eye" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-950"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="font-bold truncate">Tap to Reveal Photo</p>
+                            <p class="text-[9px] sm:text-[10px] opacity-80">Timer: ${initialTimerText}</p>
+                        </div>
+                    </div>
+
+                    <div id="content-${snap.id}" class="hidden max-w-[82%] sm:max-w-sm rounded-2xl rounded-tl-xs overflow-hidden border border-slate-700 bg-slate-900 shadow-md">
+                        <img src="${snap.content}" class="w-full h-auto object-cover max-h-52 sm:max-h-60" alt="Snap Image">
+                    </div>
+                `;
+            }
+
+            wrapper.innerHTML = `
+                ${contentHtml}
+                <div class="flex items-center gap-1.5 text-[10px] text-slate-400 px-1">
+                    <span>Stranger</span> •
+                    <span id="timer-${snap.id}" class="text-slate-400 font-mono">${snap.type === 'text' ? initialTimerText : 'Unopened'}</span>
+                    <i data-lucide="clock" class="w-3 h-3 text-slate-400"></i>
+                </div>
+            `;
+
+            container.appendChild(wrapper);
+            if (window.lucide) lucide.createIcons();
+            scrollToBottom();
+
+            if (snap.type === 'text') {
+                startSelfDestructTimer(snap.id, snap.ttl);
+            }
+        }
+
+        function revealSnap(snapId, ttl) {
+            const cover = document.getElementById(`cover-${snapId}`);
+            const content = document.getElementById(`content-${snapId}`);
+            if (cover && content) {
+                cover.classList.add('hidden');
+                content.classList.remove('hidden');
+
+                if (state.conn && state.conn.open) {
+                    state.conn.send({ type: 'STATUS_UPDATE', snapId: snapId, status: 'read' });
+                }
+
+                startSelfDestructTimer(snapId, ttl);
+            }
+        }
+
+        function startSelfDestructTimer(snapId, ttl) {
+            if (ttl === 0) {
+                const timerEl = document.getElementById(`timer-${snapId}`);
+                if (timerEl) timerEl.innerText = 'Never';
+                return;
+            }
+
+            let timeLeft = (typeof ttl === 'number') ? ttl : 60;
+            const timerEl = document.getElementById(`timer-${snapId}`);
+
+            const interval = setInterval(() => {
+                timeLeft--;
+                if (timerEl) {
+                    timerEl.innerText = formatTTLDisplay(timeLeft);
+                    if (timeLeft <= 10) {
+                        timerEl.classList.add('text-red-400', 'font-bold');
+                    }
+                }
+
+                if (timeLeft <= 0) {
+                    clearInterval(interval);
+                    const snapEl = document.getElementById(snapId);
+                    if (snapEl) {
+                        snapEl.style.transition = 'all 0.5s ease-out';
+                        snapEl.style.opacity = '0';
+                        snapEl.style.transform = 'scale(0.9)';
+                        setTimeout(() => snapEl.remove(), 500);
+                    }
+                }
+            }, 1000);
+        }
+
+        // --- Helpers ---
+
+        function copyMyId() {
+            const id = state.myId;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(id).catch(() => fallbackCopy(id));
+            } else {
+                fallbackCopy(id);
+            }
+            showToast('Room ID copied to clipboard!', 'info');
+        }
+
+        function fallbackCopy(text) {
+            const el = document.createElement('textarea');
+            el.value = text;
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+        }
+
+        function scrollToBottom() {
+            const container = document.getElementById('messages-container');
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            const bgColor = type === 'error' ? 'bg-red-500/90' : 'bg-slate-800/90';
+            toast.className = `${bgColor} backdrop-blur-md text-white text-xs font-semibold px-4 py-2.5 rounded-2xl shadow-xl border border-white/10 transition-all duration-300 transform translate-y-2 opacity-0 pointer-events-auto flex items-center gap-2`;
+
+            const iconName = type === 'error' ? 'alert-circle' : 'info';
+            toast.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4"></i> <span>${escapeHtml(message)}</span>`;
+
+            container.appendChild(toast);
+            if (window.lucide) lucide.createIcons();
+
+            setTimeout(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            }, 10);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
