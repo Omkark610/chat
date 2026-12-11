@@ -127,11 +127,12 @@
         #active-call-panel.is-fullscreen #local-video-wrap {
             bottom: 5.75rem !important;
             right: 0.875rem !important;
-            width: 7.5rem !important;
+            width: 6.5rem !important;
+            aspect-ratio: 3 / 4 !important;
         }
         @media (min-width: 640px) {
             #active-call-panel.is-fullscreen #local-video-wrap {
-                width: 11rem !important;
+                width: 8.5rem !important;
             }
         }
     </style>
@@ -280,8 +281,8 @@
 
                 <!-- Video Stage (Shown during Video Calls when not minimized) -->
                 <div id="video-stage" class="hidden relative w-full bg-slate-900 overflow-hidden transition-all duration-300 h-48 sm:h-64">
-                    <!-- Remote Video -->
-                    <video id="remote-video" autoplay playsinline class="w-full h-full object-cover"></video>
+                    <!-- Main Video Stage (Remote by default, swaps with own camera on PiP tap) -->
+                    <video id="remote-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
 
                     <!-- Remote Waiting / Camera Off Placeholder -->
                     <div id="remote-video-placeholder" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-900/95 text-slate-300 gap-2">
@@ -307,11 +308,17 @@
                         <span>Minimize</span>
                     </button>
 
-                    <!-- Local PiP Video -->
-                    <div id="local-video-wrap" class="absolute bottom-2.5 right-2.5 w-24 sm:w-32 aspect-video rounded-xl overflow-hidden border-2 border-slate-700/80 bg-slate-950 shadow-xl">
+                    <!-- Small Vertical Rectangle PiP Video (Tap to swap with main video) -->
+                    <div id="local-video-wrap" onclick="swapVideoViews()" role="button" tabindex="0"
+                        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();swapVideoViews();}"
+                        title="Tap to swap main and small video" aria-label="Swap own camera and peer video"
+                        class="absolute bottom-2.5 right-2.5 w-16 sm:w-20 aspect-[3/4] rounded-xl overflow-hidden border-2 border-white/25 hover:border-yellow-400/80 bg-slate-950 shadow-xl cursor-pointer active:scale-95 transition z-10 group">
                         <video id="local-video" autoplay playsinline muted class="w-full h-full object-cover mirror-video"></video>
                         <div id="local-cam-off-badge" class="hidden absolute inset-0 bg-slate-900 flex items-center justify-center text-slate-400">
                             <i data-lucide="video-off" class="w-4 h-4"></i>
+                        </div>
+                        <div class="absolute top-1 right-1 p-1 rounded-full bg-slate-950/70 text-white/80 opacity-80 group-hover:opacity-100 pointer-events-none">
+                            <i data-lucide="arrow-left-right" class="w-2.5 h-2.5"></i>
                         </div>
                     </div>
                 </div>
@@ -448,8 +455,10 @@
             remoteStream: null,
             micMuted: false,
             camOff: false,
+            remoteCamOff: false,
+            videoSwapped: false,
             facingMode: 'user',
-            videoSizeMode: 'normal', // 'normal' | 'expanded' | 'minimized'
+            videoSizeMode: 'normal', // 'normal' | 'fullscreen'
             callTimerInterval: null,
             callSeconds: 0,
             ringtoneInterval: null,
@@ -964,10 +973,11 @@
                 state.callStatus = isUpgrade ? 'connected' : 'calling';
                 state.micMuted = false;
                 state.camOff = !hasVideo;
+                state.remoteCamOff = false;
+                state.videoSwapped = false;
                 state.videoSizeMode = 'normal';
 
-                const localVideoEl = document.getElementById('local-video');
-                if (localVideoEl) localVideoEl.srcObject = hasVideo ? stream : null;
+                renderVideoStreams();
 
                 const mediaCall = state.peer.call(state.peerId, stream, {
                     metadata: { callType: effectiveType, isUpgrade: isUpgrade }
@@ -1067,10 +1077,10 @@
                 state.localStream = stream;
                 state.callType = 'video';
                 state.camOff = !hasVideo;
+                state.videoSwapped = false;
                 state.videoSizeMode = 'normal';
 
-                const localVideoEl = document.getElementById('local-video');
-                if (localVideoEl) localVideoEl.srcObject = hasVideo ? stream : null;
+                renderVideoStreams();
 
                 state.activeCall = incomingCall;
                 bindMediaCallEvents(incomingCall);
@@ -1104,10 +1114,11 @@
                 state.callStatus = 'connected';
                 state.micMuted = false;
                 state.camOff = !hasVideo;
+                state.remoteCamOff = false;
+                state.videoSwapped = false;
                 state.videoSizeMode = 'normal';
 
-                const localVideoEl = document.getElementById('local-video');
-                if (localVideoEl) localVideoEl.srcObject = hasVideo ? stream : null;
+                renderVideoStreams();
 
                 bindMediaCallEvents(call);
                 call.answer(stream);
@@ -1163,17 +1174,7 @@
                     state.callType = 'video';
                 }
 
-                if (remoteVideoEl) {
-                    remoteVideoEl.srcObject = hasRemoteVideo ? remoteStream : null;
-                    if (hasRemoteVideo) {
-                        remoteVideoEl.play().catch(() => {});
-                    }
-                }
-
-                const placeholder = document.getElementById('remote-video-placeholder');
-                if (placeholder) {
-                    placeholder.classList.toggle('hidden', hasRemoteVideo);
-                }
+                renderVideoStreams();
 
                 if (!state.callTimerInterval) {
                     startCallTimer();
@@ -1265,13 +1266,9 @@
                         }
                     }
 
-                    if (state.callType === 'video' && placeholder && placeholderText) {
-                        if (data.camOff) {
-                            placeholderText.innerText = 'Stranger turned off camera';
-                            placeholder.classList.remove('hidden');
-                        } else {
-                            placeholder.classList.add('hidden');
-                        }
+                    state.remoteCamOff = Boolean(data.camOff);
+                    if (state.callType === 'video') {
+                        renderVideoStreams();
                     }
                     break;
                 }
@@ -1327,6 +1324,8 @@
             state.callStatus = 'idle';
             state.micMuted = false;
             state.camOff = false;
+            state.remoteCamOff = false;
+            state.videoSwapped = false;
             state.videoSizeMode = 'normal';
 
             const remoteAudioEl = document.getElementById('remote-audio');
@@ -1391,9 +1390,7 @@
             state.camOff = !state.camOff;
             videoTracks.forEach((t) => { t.enabled = !state.camOff; });
 
-            const localBadge = document.getElementById('local-cam-off-badge');
-            if (localBadge) localBadge.classList.toggle('hidden', !state.camOff);
-
+            renderVideoStreams();
             sendCallSignal({ action: 'media_state', micMuted: state.micMuted, camOff: state.camOff });
             updateCallUI();
         }
@@ -1435,14 +1432,76 @@
                 state.localStream.addTrack(newVideoTrack);
                 state.facingMode = nextFacing;
 
-                const localVideoEl = document.getElementById('local-video');
-                if (localVideoEl) {
-                    localVideoEl.srcObject = state.localStream;
-                    localVideoEl.classList.toggle('mirror-video', nextFacing === 'user');
-                }
+                renderVideoStreams();
             } catch (err) {
                 console.warn('Switch camera failed:', err);
                 showToast('No secondary camera available', 'info');
+            }
+        }
+
+        function swapVideoViews() {
+            if (state.callType !== 'video') return;
+            state.videoSwapped = !state.videoSwapped;
+            renderVideoStreams();
+        }
+
+        function renderVideoStreams() {
+            const mainVideoEl = document.getElementById('remote-video');
+            const pipVideoEl = document.getElementById('local-video');
+            const mainPlaceholder = document.getElementById('remote-video-placeholder');
+            const mainPlaceholderText = document.getElementById('remote-video-status-text');
+            const pipOffBadge = document.getElementById('local-cam-off-badge');
+
+            const localHasVideo = Boolean(state.localStream && state.localStream.getVideoTracks().length > 0 && !state.camOff);
+            const remoteHasVideo = Boolean(state.remoteStream && state.remoteStream.getVideoTracks().length > 0 && !state.remoteCamOff);
+            const mirrorLocal = state.facingMode === 'user';
+
+            if (state.videoSwapped) {
+                // Own camera in main/full screen, peer video in small vertical PiP window
+                if (mainVideoEl) {
+                    if (mainVideoEl.srcObject !== (localHasVideo ? state.localStream : null)) {
+                        mainVideoEl.srcObject = localHasVideo ? state.localStream : null;
+                    }
+                    mainVideoEl.classList.toggle('mirror-video', mirrorLocal);
+                    if (localHasVideo) mainVideoEl.play().catch(() => {});
+                }
+                if (pipVideoEl) {
+                    if (pipVideoEl.srcObject !== (remoteHasVideo ? state.remoteStream : null)) {
+                        pipVideoEl.srcObject = remoteHasVideo ? state.remoteStream : null;
+                    }
+                    pipVideoEl.classList.remove('mirror-video');
+                    if (remoteHasVideo) pipVideoEl.play().catch(() => {});
+                }
+                if (mainPlaceholder && mainPlaceholderText) {
+                    mainPlaceholderText.innerText = 'Your camera is off';
+                    mainPlaceholder.classList.toggle('hidden', localHasVideo);
+                }
+                if (pipOffBadge) {
+                    pipOffBadge.classList.toggle('hidden', remoteHasVideo);
+                }
+            } else {
+                // Peer video in main/full screen, own camera in small vertical PiP window
+                if (mainVideoEl) {
+                    if (mainVideoEl.srcObject !== (remoteHasVideo ? state.remoteStream : null)) {
+                        mainVideoEl.srcObject = remoteHasVideo ? state.remoteStream : null;
+                    }
+                    mainVideoEl.classList.remove('mirror-video');
+                    if (remoteHasVideo) mainVideoEl.play().catch(() => {});
+                }
+                if (pipVideoEl) {
+                    if (pipVideoEl.srcObject !== (localHasVideo ? state.localStream : null)) {
+                        pipVideoEl.srcObject = localHasVideo ? state.localStream : null;
+                    }
+                    pipVideoEl.classList.toggle('mirror-video', mirrorLocal);
+                    if (localHasVideo) pipVideoEl.play().catch(() => {});
+                }
+                if (mainPlaceholder && mainPlaceholderText) {
+                    mainPlaceholderText.innerText = state.remoteCamOff ? 'Stranger turned off camera' : 'Connecting video...';
+                    mainPlaceholder.classList.toggle('hidden', remoteHasVideo);
+                }
+                if (pipOffBadge) {
+                    pipOffBadge.classList.toggle('hidden', localHasVideo);
+                }
             }
         }
 
@@ -1590,7 +1649,7 @@
                 btnCam.title = 'Switch to Video Call';
             }
 
-            if (localBadge) localBadge.classList.toggle('hidden', !state.camOff);
+            if (isVideo) renderVideoStreams();
 
             // Switch Camera & Fullscreen/Minimize Buttons (Video Call only)
             btnSwitchCam.classList.toggle('hidden', !isVideo);
