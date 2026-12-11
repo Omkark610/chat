@@ -87,6 +87,53 @@
         .audio-bar:nth-child(3) { animation-delay: 0.3s; }
         .audio-bar:nth-child(4) { animation-delay: 0.45s; }
         .mirror-video { transform: scaleX(-1); }
+
+        body.video-call-fullscreen {
+            overflow: hidden !important;
+        }
+        body.video-call-fullscreen #chat-screen {
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            transform: none !important;
+            overflow: visible !important;
+        }
+        #active-call-panel.is-fullscreen {
+            position: fixed !important;
+            inset: 0 !important;
+            width: 100vw !important;
+            height: 100dvh !important;
+            z-index: 60 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            background: #020617 !important;
+            border: none !important;
+            border-radius: 0 !important;
+        }
+        #active-call-panel.is-fullscreen #video-stage {
+            flex: 1 1 auto !important;
+            height: 100% !important;
+            width: 100% !important;
+        }
+        #active-call-panel.is-fullscreen #call-controls-bar {
+            position: absolute !important;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 20;
+            background: linear-gradient(to top, rgba(2, 6, 23, 0.94) 0%, rgba(2, 6, 23, 0.68) 75%, transparent 100%) !important;
+            padding-top: 1.25rem;
+            padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+        }
+        #active-call-panel.is-fullscreen #local-video-wrap {
+            bottom: 5.75rem !important;
+            right: 0.875rem !important;
+            width: 7.5rem !important;
+        }
+        @media (min-width: 640px) {
+            #active-call-panel.is-fullscreen #local-video-wrap {
+                width: 11rem !important;
+            }
+        }
     </style>
 </head>
 <body class="h-full min-h-[100dvh] flex flex-col justify-between overflow-hidden bg-slate-950 select-none">
@@ -245,13 +292,20 @@
                     </div>
 
                     <!-- Top-Left Call Info Pill -->
-                    <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-950/75 backdrop-blur-md border border-white/10 text-[10px] sm:text-xs font-medium text-slate-200">
+                    <div id="video-info-pill" class="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-950/75 backdrop-blur-md border border-white/10 text-[10px] sm:text-xs font-medium text-slate-200 z-10">
                         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                         <span id="video-call-timer" class="font-mono">00:00</span>
                         <span id="remote-mute-indicator" class="hidden text-red-400 flex items-center gap-0.5 ml-1">
                             <i data-lucide="mic-off" class="w-3 h-3"></i>
                         </span>
                     </div>
+
+                    <!-- Top-Right Minimize Button (Shown in Fullscreen Video Call) -->
+                    <button type="button" id="btn-exit-fullscreen" onclick="exitVideoFullscreen()" title="Minimize Video Call" aria-label="Minimize Video Call"
+                        class="hidden absolute top-3 right-3 z-20 px-3 py-2 rounded-full bg-slate-950/80 hover:bg-slate-900 active:scale-95 backdrop-blur-md border border-white/15 text-white text-xs font-semibold shadow-lg transition flex items-center gap-1.5">
+                        <i data-lucide="minimize-2" class="w-4 h-4"></i>
+                        <span>Minimize</span>
+                    </button>
 
                     <!-- Local PiP Video -->
                     <div id="local-video-wrap" class="absolute bottom-2.5 right-2.5 w-24 sm:w-32 aspect-video rounded-xl overflow-hidden border-2 border-slate-700/80 bg-slate-950 shadow-xl">
@@ -263,7 +317,7 @@
                 </div>
 
                 <!-- Compact Call Control Bar (Always visible during Audio or Video call) -->
-                <div class="px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-slate-900/90">
+                <div id="call-controls-bar" class="px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-slate-900/90">
                     <!-- Left: Call Type & Timer -->
                     <div class="flex items-center gap-2.5 min-w-0">
                         <div id="call-mode-badge" class="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
@@ -308,8 +362,8 @@
                             <i data-lucide="switch-camera" class="w-4 h-4"></i>
                         </button>
 
-                        <!-- Expand / Minimize Video Stage (Visible in Video Call) -->
-                        <button type="button" id="btn-toggle-video-size" onclick="cycleVideoSize()" title="Resize Video View" aria-label="Resize Video View"
+                        <!-- Fullscreen / Minimize Video Stage (Visible in Video Call) -->
+                        <button type="button" id="btn-toggle-video-size" onclick="toggleVideoFullscreen()" title="Full Screen Video" aria-label="Toggle Full Screen Video"
                             class="hidden p-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 transition flex items-center justify-center">
                             <i data-lucide="maximize-2" class="w-4 h-4"></i>
                         </button>
@@ -1287,6 +1341,12 @@
             const muteInd = document.getElementById('remote-mute-indicator');
             if (muteInd) muteInd.classList.add('hidden');
 
+            document.body.classList.remove('video-call-fullscreen');
+            const panelEl = document.getElementById('active-call-panel');
+            if (panelEl) panelEl.classList.remove('is-fullscreen');
+            const exitFsBtn = document.getElementById('btn-exit-fullscreen');
+            if (exitFsBtn) exitFsBtn.classList.add('hidden');
+
             updateCallUI();
         }
 
@@ -1386,13 +1446,23 @@
             }
         }
 
-        function cycleVideoSize() {
+        function toggleVideoFullscreen() {
             if (state.callType !== 'video') return;
-            const modes = ['normal', 'expanded', 'minimized'];
-            const idx = modes.indexOf(state.videoSizeMode);
-            state.videoSizeMode = modes[(idx + 1) % modes.length];
+            state.videoSizeMode = state.videoSizeMode === 'fullscreen' ? 'normal' : 'fullscreen';
             updateCallUI();
         }
+
+        function exitVideoFullscreen() {
+            if (state.videoSizeMode !== 'fullscreen') return;
+            state.videoSizeMode = 'normal';
+            updateCallUI();
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && state.videoSizeMode === 'fullscreen') {
+                exitVideoFullscreen();
+            }
+        });
 
         function startCallTimer() {
             stopCallTimer();
@@ -1456,16 +1526,27 @@
                 btnVideo.classList.toggle('cursor-not-allowed', disableVideoBtn);
             }
 
-            if (!isActive) return;
+            const btnExitFs = document.getElementById('btn-exit-fullscreen');
+
+            if (!isActive) {
+                document.body.classList.remove('video-call-fullscreen');
+                panel.classList.remove('is-fullscreen');
+                if (btnExitFs) btnExitFs.classList.add('hidden');
+                return;
+            }
 
             const isVideo = state.callType === 'video';
+            const isFullscreen = isVideo && state.videoSizeMode === 'fullscreen';
+
+            // Fullscreen Mobile Overlay State
+            document.body.classList.toggle('video-call-fullscreen', isFullscreen);
+            panel.classList.toggle('is-fullscreen', isFullscreen);
+            if (btnExitFs) btnExitFs.classList.toggle('hidden', !isFullscreen);
 
             // Video Stage Visibility & Size
-            if (isVideo && state.videoSizeMode !== 'minimized') {
+            if (isVideo) {
                 videoStage.classList.remove('hidden', 'h-48', 'sm:h-64', 'h-72', 'sm:h-96');
-                if (state.videoSizeMode === 'expanded') {
-                    videoStage.classList.add('h-72', 'sm:h-96');
-                } else {
+                if (!isFullscreen) {
                     videoStage.classList.add('h-48', 'sm:h-64');
                 }
             } else {
@@ -1511,19 +1592,18 @@
 
             if (localBadge) localBadge.classList.toggle('hidden', !state.camOff);
 
-            // Switch Camera & Resize Buttons (Video Call only)
+            // Switch Camera & Fullscreen/Minimize Buttons (Video Call only)
             btnSwitchCam.classList.toggle('hidden', !isVideo);
             btnSize.classList.toggle('hidden', !isVideo);
             if (isVideo) {
-                if (state.videoSizeMode === 'expanded') {
+                if (isFullscreen) {
                     btnSize.innerHTML = '<i data-lucide="minimize-2" class="w-4 h-4"></i>';
-                    btnSize.title = 'Minimize Video to Chat';
-                } else if (state.videoSizeMode === 'minimized') {
-                    btnSize.innerHTML = '<i data-lucide="panel-top-open" class="w-4 h-4"></i>';
-                    btnSize.title = 'Show Video';
+                    btnSize.title = 'Minimize Video Call';
+                    btnSize.setAttribute('aria-label', 'Minimize Video Call');
                 } else {
                     btnSize.innerHTML = '<i data-lucide="maximize-2" class="w-4 h-4"></i>';
-                    btnSize.title = 'Expand Video';
+                    btnSize.title = 'Full Screen Video';
+                    btnSize.setAttribute('aria-label', 'Full Screen Video');
                 }
             }
 
